@@ -48,23 +48,26 @@
       <div class="boot__bar startup__bar"><i id="startupBar"></i></div>
     </section>
 
-    <!-- world foundation -->
+    <!-- 3D world -->
     <section class="screen screen--world" hidden>
-      <canvas id="world"></canvas>
+      <div id="world3d"></div>
       <div class="world__load" id="worldLoad" hidden>
         <p class="startup__stage" id="worldLoadStage">BUILDING CITY</p>
         <div class="boot__bar"><i id="worldLoadBar"></i></div>
       </div>
       <div class="world__hud">
-        <p class="world__hint">WASD / arrows to drive</p>
-        <p class="world__score" id="worldScore">0 / 0</p>
+        <p class="world__hint">WASD to move · shift to run</p>
+        <p class="world__score" id="worldScore">0 / 5</p>
         <button class="start start--ghost" id="againBtn" type="button">REPLAY</button>
       </div>
       <p class="world__win" id="worldWin" hidden></p>
     </section>
   </div>
 
+  <script type="importmap">
+    { "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+  </script>
   <script src="js/main.js" defer></script>
-  <script src="js/world.js" defer></script>
+  <script type="module" src="js/game3d.js"></script>
 </body>
 </html>

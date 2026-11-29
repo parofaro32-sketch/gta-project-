@@ -18,10 +18,21 @@ static deploy.
 
 ## What's here
 
-- `index.html` — stage, boot log, title, started screen
+- `index.html` — stage, boot log, title, startup, 3D world screen
 - `css/style.css` — CSS-only sunset, sun, grid, palms, scanlines
-- `js/main.js` — boot sequence, start/replay, keyboard start
+- `js/main.js` — boot sequence, startup, start/replay, keyboard start
+- `js/game3d.js` — 3D city (Three.js): player character, NPC walkers,
+  traffic, collectible rings, loading screen
+- `engine.html` / `js/engine.js` — Grand-V engine boot harness (step 2)
 - `vercel.json` — static deploy config + basic headers
+
+## The 3D world
+
+`js/game3d.js` builds a 3D city with Three.js (loaded from a CDN import map):
+a player character you move with WASD (hold Shift to run), NPC characters
+walking the block perimeters, cars driving the road grid, and five glowing
+rings to collect. A loading screen fills while the city is built. All
+geometry is code-built — no external art, no game files.
 
 ## Notes on the field
 

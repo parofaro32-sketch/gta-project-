@@ -21,9 +21,13 @@
   var startupBtn = document.getElementById("startupBtn");
   var startupBar = document.getElementById("startupBar");
 
-  // world.js is a deferred script that runs after this one, so read the
+  var loadEl = document.getElementById("worldLoad");
+  var loadBar = document.getElementById("worldLoadBar");
+  var loadStage = document.getElementById("worldLoadStage");
+
+  // game3d.js is a deferred module that runs after this one, so read the
   // handle lazily at call time — not at load time.
-  function worldApi() { return window.QoinWorld; }
+  function gameApi() { return window.QoinGame3D; }
 
   var reduce = window.matchMedia &&
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -122,8 +126,13 @@
     startupBtn.disabled = false;
     show(world);
     setStage("world");
-    var api = worldApi();
+    var api = gameApi();
     if (api) api.start();
+    else if (loadStage) {
+      loadStage.textContent = "3D ENGINE OFFLINE";
+      if (loadBar) loadBar.style.width = "100%";
+      if (loadEl) loadEl.hidden = false;
+    }
   }
 
   // ---- flow ----
@@ -131,7 +140,7 @@
 
   function replay() {
     clearTimers();
-    var api = worldApi();
+    var api = gameApi();
     if (api) api.stop();
     bootLog.textContent = "";
     bootBar.style.width = "0%";
