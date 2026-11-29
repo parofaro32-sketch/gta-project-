@@ -21,7 +21,9 @@
   var startupBtn = document.getElementById("startupBtn");
   var startupBar = document.getElementById("startupBar");
 
-  var worldApi = window.QoinWorld;
+  // world.js is a deferred script that runs after this one, so read the
+  // handle lazily at call time — not at load time.
+  function worldApi() { return window.QoinWorld; }
 
   var reduce = window.matchMedia &&
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -88,6 +90,7 @@
   }
 
   function beginStartup() {
+    clearTimers();          // kill any boot timers still pending
     sIndex = 0;
     show(startup);
     setStage("startup");
@@ -119,7 +122,8 @@
     startupBtn.disabled = false;
     show(world);
     setStage("world");
-    if (worldApi) worldApi.start();
+    var api = worldApi();
+    if (api) api.start();
   }
 
   // ---- flow ----
@@ -127,7 +131,8 @@
 
   function replay() {
     clearTimers();
-    if (worldApi) worldApi.stop();
+    var api = worldApi();
+    if (api) api.stop();
     bootLog.textContent = "";
     bootBar.style.width = "0%";
     show(boot);
