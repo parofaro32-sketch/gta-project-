@@ -1,5 +1,6 @@
-// GTA VI — browser intro + world foundation, first step.
-// No dependencies. Boot -> title -> world. Web-optimized.
+// GTA VI — browser boot: intro -> startup -> world. Second step.
+// No dependencies. The startup mirrors the title's boot stages; original
+// assets only, no game files. Web-optimized.
 
 (function () {
   "use strict";
@@ -12,55 +13,120 @@
 
   var boot = document.querySelector(".screen--boot");
   var title = document.querySelector(".screen--title");
+  var startup = document.querySelector(".screen--startup");
   var world = document.querySelector(".screen--world");
+
+  var startupStage = document.getElementById("startupStage");
+  var startupText = document.getElementById("startupText");
+  var startupBtn = document.getElementById("startupBtn");
+  var startupBar = document.getElementById("startupBar");
+
   var worldApi = window.QoinWorld;
 
   var reduce = window.matchMedia &&
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  var LINES = [
+  var BOOT_LINES = [
     "> mount /vice-city .......... ok",
     "> load intro.rom ............ ok",
     "> warm shaders .............. ok",
     "> ready."
   ];
 
+  // startup stages — the title's boot order, original text
+  var STARTUP = [
+    { stage: "LEGAL", text: "fan-made browser startup. no game files ship. not affiliated with Rockstar Games or Take-Two." },
+    { stage: "ACCESSIBILITY", text: "subtitles on. reduced motion follows your system." },
+    { stage: "LANGUAGE", text: "english (us)." },
+    { stage: "SETTINGS", text: "display: borderless. audio: on." },
+    { stage: "PROFILE", text: "no saves. local only." }
+  ];
+
+  var bootTimers = [];
+  function clearTimers() {
+    bootTimers.forEach(clearTimeout);
+    bootTimers = [];
+  }
+
   function show(el) {
-    [boot, title, world].forEach(function (s) { s.hidden = s !== el; });
+    [boot, title, startup, world].forEach(function (s) { s.hidden = s !== el; });
   }
 
   function setStage(state) {
     stage.setAttribute("data-state", state);
   }
 
+  // ---- boot (intro) ----
   function runBoot(done) {
+    clearTimers();
     if (reduce) { show(title); setStage("title"); done(); return; }
-
     var i = 0;
     var step = function () {
-      if (i < LINES.length) {
-        bootLog.textContent = LINES[i];
-        bootBar.style.width = Math.round(((i + 1) / LINES.length) * 100) + "%";
+      if (i < BOOT_LINES.length) {
+        bootLog.textContent = BOOT_LINES[i];
+        bootBar.style.width = Math.round(((i + 1) / BOOT_LINES.length) * 100) + "%";
         i++;
-        setTimeout(step, 420);
+        bootTimers.push(setTimeout(step, 420));
       } else {
-        setTimeout(function () {
-          show(title);
-          setStage("title");
-          done();
-        }, 500);
+        bootTimers.push(setTimeout(function () {
+          show(title); setStage("title"); done();
+        }, 500));
       }
     };
     step();
   }
 
-  function start() {
+  // ---- startup ----
+  var sIndex = 0;
+
+  function renderStartup() {
+    var s = STARTUP[sIndex];
+    startupStage.textContent = s.stage;
+    startupText.textContent = s.text;
+    startupBtn.textContent = sIndex >= STARTUP.length - 1 ? "LOAD" : "CONTINUE";
+    startupBar.style.width = Math.round((sIndex / STARTUP.length) * 100) + "%";
+  }
+
+  function beginStartup() {
+    sIndex = 0;
+    show(startup);
+    setStage("startup");
+    renderStartup();
+  }
+
+  function advanceStartup() {
+    if (sIndex < STARTUP.length - 1) {
+      sIndex++;
+      renderStartup();
+      return;
+    }
+    // last stage -> loading into world
+    startupBtn.disabled = true;
+    startupBtn.textContent = "LOADING";
+    startupStage.textContent = "LOADING";
+    startupText.textContent = "loading into the world\u2026";
+    var p = 0;
+    var tick = function () {
+      p += 4;
+      startupBar.style.width = Math.min(100, p) + "%";
+      if (p < 100) { bootTimers.push(setTimeout(tick, reduce ? 0 : 60)); }
+      else { bootTimers.push(setTimeout(enterWorld, 350)); }
+    };
+    tick();
+  }
+
+  function enterWorld() {
+    startupBtn.disabled = false;
     show(world);
     setStage("world");
     if (worldApi) worldApi.start();
   }
 
+  // ---- flow ----
+  function start() { beginStartup(); }
+
   function replay() {
+    clearTimers();
     if (worldApi) worldApi.stop();
     bootLog.textContent = "";
     bootBar.style.width = "0%";
@@ -70,12 +136,13 @@
   }
 
   startBtn.addEventListener("click", start);
+  startupBtn.addEventListener("click", advanceStartup);
   againBtn.addEventListener("click", replay);
 
-  // Enter / Space starts from the title.
   document.addEventListener("keydown", function (e) {
     if (e.key !== "Enter" && e.key !== " ") return;
     if (!title.hidden) { e.preventDefault(); start(); }
+    else if (!startup.hidden && !startupBtn.disabled) { e.preventDefault(); advanceStartup(); }
   });
 
   show(boot);

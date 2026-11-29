@@ -269,6 +269,34 @@ html, body {
 }
 .world__win[hidden] { display: none; }
 
+/* startup */
+.screen--startup { place-content: center; }
+.startup__panel {
+  display: grid;
+  justify-items: center;
+  gap: 1rem;
+  max-width: 34ch;
+  padding: 2rem 1.5rem;
+  background: rgba(13, 0, 24, 0.72);
+  box-shadow: inset 0 0 0 1px rgba(0, 229, 255, 0.35);
+}
+.startup__stage {
+  margin: 0;
+  font: 800 0.85rem/1 ui-monospace, "SF Mono", Menlo, monospace;
+  letter-spacing: 0.35em;
+  color: var(--cyan);
+  text-shadow: 0 0 8px rgba(0, 229, 255, 0.7);
+}
+.startup__text {
+  margin: 0;
+  font-size: clamp(0.9rem, 2.6vw, 1.1rem);
+  line-height: 1.5;
+  color: var(--paper);
+}
+.startup__bar { margin-top: 1.5rem; }
+.start .start--ghost:disabled,
+.start:disabled { opacity: 0.5; cursor: default; animation: none; }
+
 /* ---- reduced motion ---- */
 @media (prefers-reduced-motion: reduce) {
   .sun, .start { animation: none; }
