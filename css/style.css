@@ -227,6 +227,17 @@ html, body {
 /* world foundation */
 .screen--world { padding: 0; place-content: stretch; }
 #world { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.world__load {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 1.2rem;
+  background: #0d0018;
+}
+.world__load[hidden] { display: none; }
 .world__hud {
   position: absolute;
   left: 0; right: 0; bottom: 0;
