@@ -246,6 +246,28 @@ html, body {
   color: var(--cyan);
   text-shadow: 0 0 6px rgba(0, 229, 255, 0.7);
 }
+.world__score {
+  margin: 0;
+  font: 700 0.9rem/1 ui-monospace, "SF Mono", Menlo, monospace;
+  letter-spacing: 0.2em;
+  color: var(--sun-hi);
+  text-shadow: 0 0 6px rgba(255, 211, 110, 0.7);
+}
+.world__win {
+  position: absolute;
+  left: 50%;
+  top: 22%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 0.6rem 1.4rem;
+  font: 800 clamp(1rem, 4vw, 1.8rem)/1 inherit;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--ink);
+  background: var(--sun-hi);
+  clip-path: polygon(6% 0, 100% 0, 94% 100%, 0 100%);
+}
+.world__win[hidden] { display: none; }
 
 /* ---- reduced motion ---- */
 @media (prefers-reduced-motion: reduce) {
