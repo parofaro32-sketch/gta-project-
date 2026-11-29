@@ -1,5 +1,5 @@
-// GTA VI — browser intro, first step.
-// No dependencies. Boot sequence -> title -> started. Web-optimized.
+// GTA VI — browser intro + world foundation, first step.
+// No dependencies. Boot -> title -> world. Web-optimized.
 
 (function () {
   "use strict";
@@ -12,7 +12,8 @@
 
   var boot = document.querySelector(".screen--boot");
   var title = document.querySelector(".screen--title");
-  var started = document.querySelector(".screen--started");
+  var world = document.querySelector(".screen--world");
+  var worldApi = window.QoinWorld;
 
   var reduce = window.matchMedia &&
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -25,7 +26,7 @@
   ];
 
   function show(el) {
-    [boot, title, started].forEach(function (s) { s.hidden = s !== el; });
+    [boot, title, world].forEach(function (s) { s.hidden = s !== el; });
   }
 
   function setStage(state) {
@@ -54,11 +55,13 @@
   }
 
   function start() {
-    show(started);
-    setStage("started");
+    show(world);
+    setStage("world");
+    if (worldApi) worldApi.start();
   }
 
   function replay() {
+    if (worldApi) worldApi.stop();
     bootLog.textContent = "";
     bootBar.style.width = "0%";
     show(boot);

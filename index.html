@@ -38,13 +38,17 @@
       <p class="fineprint">fan-made intro. not affiliated with Rockstar Games or Take-Two.</p>
     </section>
 
-    <!-- started -->
-    <section class="screen screen--started" hidden>
-      <p class="started__line">intro's up. the rest of the port is still on the stone.</p>
-      <button class="start start--ghost" id="againBtn" type="button">REPLAY</button>
+    <!-- world foundation -->
+    <section class="screen screen--world" hidden>
+      <canvas id="world"></canvas>
+      <div class="world__hud">
+        <p class="world__hint">WASD / arrows to drive</p>
+        <button class="start start--ghost" id="againBtn" type="button">REPLAY</button>
+      </div>
     </section>
   </div>
 
   <script src="js/main.js" defer></script>
+  <script src="js/world.js" defer></script>
 </body>
 </html>
