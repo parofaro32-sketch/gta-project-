@@ -28,11 +28,12 @@ static deploy.
 
 ## The 3D world
 
-`js/game3d.js` builds a 3D city with Three.js (loaded from a CDN import map):
-a player character you move with WASD (hold Shift to run), NPC characters
-walking the block perimeters, cars driving the road grid, and five glowing
-rings to collect. A loading screen fills while the city is built. All
-geometry is code-built — no external art, no game files.
+`js/game3d.js` builds a 3D city with Three.js (vendored at `js/three.min.js`,
+loaded as a plain script — no CDN, works offline and over `file://`): a player
+character you move with WASD (hold Shift to run), NPC characters walking the
+block perimeters, cars driving the road grid, and five glowing rings to
+collect. A loading screen fills while the city is built. All geometry is
+code-built — no external art, no game files.
 
 ## Notes on the field
 

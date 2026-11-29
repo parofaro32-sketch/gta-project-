@@ -1,7 +1,8 @@
 // GTA 6-like browser game — 3D city with characters. Step by step.
-// Three.js (WebGL). Original, code-built geometry only — no game files,
-// no external art. Loading screen, player character, NPC walkers, traffic.
-import * as THREE from "three";
+// Three.js (WebGL, vendored at js/three.min.js, global THREE). Original,
+// code-built geometry only — no game files, no external art. Loading screen,
+// player character, NPC walkers, traffic.
+/* global THREE */
 
 const BLOCK = 40;        // city block size, world units
 const ROAD = 12;         // road width
