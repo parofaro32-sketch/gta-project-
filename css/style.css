@@ -1,0 +1,238 @@
+/* GTA VI — browser intro, first step.
+   Web-optimized: no external assets, CSS-only art, GPU-friendly transforms. */
+
+:root {
+  --ink: #0d0018;
+  --violet: #1a0033;
+  --magenta: #ff2d95;
+  --cyan: #00e5ff;
+  --sun-hi: #ffd36e;
+  --sun-lo: #ff5f6d;
+  --paper: #f4eef7;
+  --pad: clamp(1rem, 4vw, 3rem);
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: "Helvetica Neue", Arial, system-ui, sans-serif;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+.stage {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+/* ---- sky ---- */
+.sky {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg,
+      #2b0a4a 0%,
+      #6a1b7a 34%,
+      #c0397a 58%,
+      #ff7a59 78%,
+      #ffb36b 100%);
+  z-index: 0;
+}
+
+/* ---- sun ---- */
+.sun {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: min(46vmin, 22rem);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: linear-gradient(180deg, var(--sun-hi), var(--sun-lo));
+  box-shadow: 0 0 12vmin 2vmin rgba(255, 95, 109, 0.55);
+  z-index: 1;
+  animation: sunPulse 7s ease-in-out infinite;
+}
+@keyframes sunPulse {
+  0%, 100% { filter: brightness(1); }
+  50%      { filter: brightness(1.08); }
+}
+
+/* ---- retro grid floor ---- */
+.grid {
+  position: absolute;
+  left: -20%;
+  right: -20%;
+  bottom: -10%;
+  height: 52%;
+  background-image:
+    linear-gradient(var(--cyan) 1px, transparent 1px),
+    linear-gradient(90deg, var(--cyan) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%;
+  background-size: 100% 12.5%, 8% 100%;
+  transform: perspective(24vmin) rotateX(66deg);
+  transform-origin: bottom center;
+  opacity: 0.5;
+  mask-image: linear-gradient(180deg, transparent, #000 40%);
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 40%);
+  z-index: 1;
+}
+
+/* ---- palms ---- */
+.palms { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.palm {
+  position: absolute;
+  bottom: 0;
+  width: 2px;
+  height: 42%;
+  background: #0a0012;
+}
+.palm::before {
+  content: "";
+  position: absolute;
+  top: -6%;
+  left: 50%;
+  width: 26vmin;
+  height: 26vmin;
+  transform: translateX(-50%);
+  background:
+    radial-gradient(closest-side at 50% 100%, #0a0012 0 22%, transparent 23%),
+    conic-gradient(from 200deg at 50% 100%,
+      #0a0012 0 12deg, transparent 12deg 40deg,
+      #0a0012 40deg 52deg, transparent 52deg 80deg,
+      #0a0012 80deg 92deg, transparent 92deg 120deg,
+      #0a0012 120deg 132deg, transparent 132deg 160deg,
+      #0a0012 160deg 172deg, transparent 172deg 200deg,
+      #0a0012 200deg 212deg, transparent 212deg 360deg);
+  border-radius: 50%;
+}
+.palm-l { left: 6%;  transform: rotate(-4deg); }
+.palm-r { right: 6%; transform: rotate(4deg) scaleX(-1); height: 36%; }
+
+/* ---- scanlines ---- */
+.scanlines {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  background: repeating-linear-gradient(180deg,
+    rgba(0,0,0,0.16) 0 1px, transparent 1px 3px);
+  mix-blend-mode: multiply;
+  opacity: 0.5;
+}
+
+/* ---- screens ---- */
+.screen {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 1rem;
+  padding: var(--pad);
+  text-align: center;
+}
+.screen[hidden] { display: none; }
+
+/* boot */
+.screen--boot { place-content: end center; padding-bottom: 12vh; }
+.boot__log {
+  margin: 0;
+  font: 600 0.8rem/1.5 ui-monospace, "SF Mono", Menlo, monospace;
+  letter-spacing: 0.08em;
+  color: var(--cyan);
+  min-height: 3em;
+  text-transform: uppercase;
+}
+.boot__bar {
+  width: min(60vw, 22rem);
+  height: 4px;
+  background: rgba(255,255,255,0.15);
+  overflow: hidden;
+}
+.boot__bar i {
+  display: block;
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, var(--cyan), var(--magenta));
+  transition: width 0.2s linear;
+}
+
+/* title */
+.logo { margin: 0; line-height: 0.9; display: grid; justify-items: center; }
+.logo__small {
+  font-size: clamp(0.7rem, 2.4vw, 1.1rem);
+  letter-spacing: 0.5em;
+  font-weight: 700;
+  color: var(--paper);
+  text-shadow: 0 0 6px rgba(0,229,255,0.7);
+}
+.logo__big {
+  font-size: clamp(5rem, 22vw, 13rem);
+  font-weight: 800;
+  font-style: italic;
+  letter-spacing: -0.04em;
+  background: linear-gradient(180deg, #fff 0%, #ffd36e 45%, #ff2d95 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 10px rgba(255,45,149,0.55));
+}
+.tagline {
+  margin: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.35em;
+  font-size: clamp(0.65rem, 2vw, 0.9rem);
+  color: var(--cyan);
+}
+
+.start {
+  margin-top: 0.5rem;
+  padding: 0.9rem 2.4rem;
+  font: 700 1rem/1 inherit;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--ink);
+  background: var(--paper);
+  border: 0;
+  cursor: pointer;
+  clip-path: polygon(8% 0, 100% 0, 92% 100%, 0 100%);
+  transition: transform 0.08s ease, background 0.15s ease;
+  animation: blink 1.6s steps(2, jump-none) infinite;
+}
+.start:hover { background: #fff; }
+.start:active { transform: scale(0.97); }
+.start--ghost {
+  background: transparent;
+  color: var(--paper);
+  box-shadow: inset 0 0 0 2px var(--paper);
+  animation: none;
+}
+@keyframes blink { 50% { opacity: 0.35; } }
+
+.fineprint {
+  margin: 0;
+  font-size: 0.68rem;
+  color: rgba(244,238,247,0.6);
+  letter-spacing: 0.04em;
+}
+
+.started__line { max-width: 30ch; font-size: clamp(1rem, 3vw, 1.4rem); }
+
+/* ---- reduced motion ---- */
+@media (prefers-reduced-motion: reduce) {
+  .sun, .start { animation: none; }
+  .boot__bar i { transition: none; }
+}
+
+/* ---- short viewports ---- */
+@media (max-height: 30rem) {
+  .logo__big { font-size: clamp(3rem, 18vh, 7rem); }
+}

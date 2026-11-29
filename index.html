@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#1a0033" />
+  <meta name="description" content="Browser intro — first step of a web port. Fan-made, not affiliated with Rockstar Games." />
+  <title>GTA VI — Browser Intro</title>
+  <link rel="preload" href="css/style.css" as="style" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="stage" class="stage" data-state="boot">
+    <!-- layered sunset sky -->
+    <div class="sky" aria-hidden="true"></div>
+    <div class="sun" aria-hidden="true"></div>
+    <div class="grid" aria-hidden="true"></div>
+    <div class="palms" aria-hidden="true">
+      <span class="palm palm-l"></span>
+      <span class="palm palm-r"></span>
+    </div>
+    <div class="scanlines" aria-hidden="true"></div>
+
+    <!-- boot / loading -->
+    <section class="screen screen--boot" aria-live="polite">
+      <p class="boot__log" id="bootLog"></p>
+      <div class="boot__bar"><i id="bootBar"></i></div>
+    </section>
+
+    <!-- title -->
+    <section class="screen screen--title" hidden>
+      <h1 class="logo">
+        <span class="logo__small">GRAND THEFT AUTO</span>
+        <span class="logo__big">VI</span>
+      </h1>
+      <p class="tagline">a browser port — first step</p>
+      <button class="start" id="startBtn" type="button">PRESS START</button>
+      <p class="fineprint">fan-made intro. not affiliated with Rockstar Games or Take-Two.</p>
+    </section>
+
+    <!-- started -->
+    <section class="screen screen--started" hidden>
+      <p class="started__line">intro's up. the rest of the port is still on the stone.</p>
+      <button class="start start--ghost" id="againBtn" type="button">REPLAY</button>
+    </section>
+  </div>
+
+  <script src="js/main.js" defer></script>
+</body>
+</html>
