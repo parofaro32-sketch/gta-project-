@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#1a0033" />
+  <title>Grand-V engine — boot harness</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="stage" class="stage" data-state="boot">
+    <div class="sky" aria-hidden="true"></div>
+    <div class="sun" aria-hidden="true"></div>
+    <div class="scanlines" aria-hidden="true"></div>
+
+    <section class="screen screen--startup">
+      <div class="startup__panel">
+        <p class="startup__stage" id="engStage">ENGINE</p>
+        <p class="startup__text" id="engText">probing the port…</p>
+      </div>
+      <div class="boot__bar startup__bar"><i id="engBar"></i></div>
+      <p class="fineprint" id="engFoot">engine open. assets are yours to supply.</p>
+    </section>
+  </div>
+
+  <script src="js/engine.js" defer></script>
+</body>
+</html>

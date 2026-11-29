@@ -34,3 +34,12 @@ port stays on the stone.
 
 No external assets, no framework, CSS transforms only, `prefers-reduced-motion`
 respected, responsive down to short viewports.
+
+## Engine boot harness (step 2)
+
+`engine.html` probes for the open Grand-V (playgta5) engine — `game.js`,
+`loader.js`, `wgpu_worker.js`, `io_worker.js` — and the game data. The engine
+is open (WASM + WebGPU); the game data is **not** in this repo and is never
+fetched here. If the data is absent the harness fails closed with a precise
+message. Supply your own `.mirror` at `./data` (about 19.7 GB) to boot the
+port. No copyrighted file ships in this repository.
