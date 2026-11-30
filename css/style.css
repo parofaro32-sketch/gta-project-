@@ -239,6 +239,13 @@ html, body {
   background: #0d0018;
 }
 .world__load[hidden] { display: none; }
+.world__vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.55) 100%);
+}
 .world__hud {
   position: absolute;
   left: 0; right: 0; bottom: 0;
