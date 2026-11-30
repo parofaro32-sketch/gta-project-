@@ -57,11 +57,12 @@
         <div class="boot__bar"><i id="worldLoadBar"></i></div>
       </div>
       <div class="world__hud">
-        <p class="world__hint">WASD move · E enter / exit car · C camera · L lights · H horn · Space handbrake</p>
+        <p class="world__hint">WASD move · E enter / exit car · C camera · L lights · H horn · Space handbrake · B physics debug</p>
         <p class="world__score" id="worldScore">0 / 5</p>
         <button class="start start--ghost" id="againBtn" type="button">REPLAY</button>
       </div>
       <p class="world__win" id="worldWin" hidden></p>
+      <div id="physdbg" class="physdbg" hidden></div>
     </section>
 
     <!-- touch controls -->
@@ -71,7 +72,9 @@
     </div>
   </div>
 
+  <script src="js/cannon.min.js" defer></script>
   <script src="js/three.min.js" defer></script>
+  <script src="js/physics.js" defer></script>
   <script src="js/main.js" defer></script>
   <script src="js/game3d.js" defer></script>
 </body>
