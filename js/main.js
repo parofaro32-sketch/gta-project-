@@ -149,7 +149,14 @@
     runBoot(function () {});
   }
 
-  startBtn.addEventListener("click", start);
+  startBtn.addEventListener("click", function () {
+    // user gesture — go fullscreen where the browser allows it
+    try {
+      var d = document.documentElement;
+      if (d.requestFullscreen && !document.fullscreenElement) d.requestFullscreen();
+    } catch (e) {}
+    start();
+  });
   startupBtn.addEventListener("click", advanceStartup);
   againBtn.addEventListener("click", replay);
 

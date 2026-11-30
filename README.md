@@ -29,11 +29,20 @@ static deploy.
 ## The 3D world
 
 `js/game3d.js` builds a 3D city with Three.js (vendored at `js/three.min.js`,
-loaded as a plain script — no CDN, works offline and over `file://`): a player
-character you move with WASD (hold Shift to run), NPC characters walking the
-block perimeters, cars driving the road grid, and five glowing rings to
-collect. A loading screen fills while the city is built. All geometry is
-code-built — no external art, no game files.
+loaded as a plain script — no CDN, works offline and over `file://`). The map
+is expanded: downtown towers, a residential fringe, parks with trees and a
+pond, and a central plaza with a fountain you spawn in. A player character you
+move with WASD (hold Shift to run), NPC characters walking the block
+perimeters, cars driving the road grid, and five glowing rings to collect. A
+loading screen fills while the city is built. All geometry is code-built — no
+external art, no game files.
+
+## Fullscreen and mobile
+
+The start button asks for fullscreen (where the browser allows it) and the
+stage fills `100dvh`. On touch devices a virtual stick (left) and a RUN button
+(right) appear; the renderer scales its pixel ratio and shadow map down on
+mobile to hold the frame rate.
 
 ## Notes on the field
 
