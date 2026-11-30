@@ -32,7 +32,7 @@ let renderer, scene, camera, clock;
 let running = false;
 let raf = 0;
 
-const player = { group: null, limbs: null, x: 0, z: 0, angle: 0, phase: 0 };
+const player = { group: null, limbs: null, x: 0, z: 0, vx: 0, vz: 0, angle: 0, phase: 0, radius: 1.1 };
 const camOffset = new THREE.Vector3(0, 26, 34);
 const camLook = new THREE.Vector3();
 
@@ -40,6 +40,7 @@ let traffic = [];
 let peds = [];
 let rings = [];
 let clouds = [];
+let solids = [];
 let collected = 0;
 let won = false;
 let elapsed = 0;
@@ -413,6 +414,7 @@ function makeBuilding(cx, cz, type) {
 }
 
 function buildBlocks() {
+  solids = [];
   const sidewalkMat = mat(0x9a9aa2, { roughness: 0.95 });
   for (let gx = 0; gx < GRID; gx++) {
     for (let gz = 0; gz < GRID; gz++) {
@@ -424,6 +426,9 @@ function buildBlocks() {
       // sidewalk
       const sw = box(BLOCK - ROAD, 0.25, BLOCK - ROAD, sidewalkMat);
       sw.position.set(cx, 0.02, cz); sw.receiveShadow = true; scene.add(sw);
+      // collision footprint (building sits 2 units inside the sidewalk)
+      const foot = BLOCK - ROAD - 2;
+      solids.push({ minX: cx - foot / 2, maxX: cx + foot / 2, minZ: cz - foot / 2, maxZ: cz + foot / 2 });
       makeBuilding(cx, cz, type);
     }
   }
@@ -589,6 +594,27 @@ function buildPlayer() {
 }
 
 // ---------- update ----------
+// circle vs axis-aligned box; returns the corrected position and a hit flag
+function resolveCircleAABB(px, pz, r, b) {
+  const cx = Math.max(b.minX, Math.min(px, b.maxX));
+  const cz = Math.max(b.minZ, Math.min(pz, b.maxZ));
+  const dx = px - cx, dz = pz - cz;
+  const d2 = dx * dx + dz * dz;
+  if (d2 >= r * r) return { x: px, z: pz, hit: false };
+  if (d2 < 1e-6) {
+    // centre inside the box — push out along the shallowest side
+    const l = px - b.minX, ri = b.maxX - px, t = pz - b.minZ, bo = b.maxZ - pz;
+    const m = Math.min(l, ri, t, bo);
+    if (m === l) return { x: b.minX - r, z: pz, hit: true };
+    if (m === ri) return { x: b.maxX + r, z: pz, hit: true };
+    if (m === t) return { x: px, z: b.minZ - r, hit: true };
+    return { x: px, z: b.maxZ + r, hit: true };
+  }
+  const d = Math.sqrt(d2);
+  const push = (r - d) / d;
+  return { x: px + dx * push, z: pz + dz * push, hit: true };
+}
+
 function updatePlayer(dt) {
   let ix = 0, iz = 0;
   if (keys.up) iz -= 1;
@@ -599,26 +625,55 @@ function updatePlayer(dt) {
   const moving = ix !== 0 || iz !== 0;
   const maxSpeed = keys.run ? 36 : 21;
 
+  // momentum — accelerate toward the input, coast and stop with weight
   if (moving) {
     const len = Math.hypot(ix, iz) || 1;
     ix /= len; iz /= len;
-    player.x += ix * maxSpeed * dt;
-    player.z += iz * maxSpeed * dt;
-    const target = Math.atan2(ix, iz);
+    player.vx += ix * 120 * dt;
+    player.vz += iz * 120 * dt;
+  }
+  const damp = Math.pow(moving ? 0.92 : 0.0008, dt * 60);
+  player.vx *= damp; player.vz *= damp;
+  const sp0 = Math.hypot(player.vx, player.vz);
+  if (sp0 > maxSpeed) { player.vx = (player.vx / sp0) * maxSpeed; player.vz = (player.vz / sp0) * maxSpeed; }
+
+  const oldX = player.x, oldZ = player.z;
+  player.x += player.vx * dt;
+  player.z += player.vz * dt;
+
+  // world bounds
+  const lim = HALF - 4;
+  if (player.x < -lim) { player.x = -lim; player.vx = 0; }
+  if (player.x > lim) { player.x = lim; player.vx = 0; }
+  if (player.z < -lim) { player.z = -lim; player.vz = 0; }
+  if (player.z > lim) { player.z = lim; player.vz = 0; }
+
+  // collide with buildings — slide along the walls, no phasing through
+  for (let i = 0; i < solids.length; i++) {
+    const r = resolveCircleAABB(player.x, player.z, player.radius, solids[i]);
+    if (r.hit) { player.x = r.x; player.z = r.z; }
+  }
+
+  // momentum follows the real displacement, so walls kill the push into them
+  if (dt > 0) {
+    player.vx = (player.x - oldX) / dt;
+    player.vz = (player.z - oldZ) / dt;
+  }
+
+  const spd = Math.hypot(player.vx, player.vz);
+  const movingNow = spd > 0.5;
+  if (movingNow) {
+    const target = Math.atan2(player.vx, player.vz);
     let d = target - player.angle;
     while (d > Math.PI) d -= Math.PI * 2;
     while (d < -Math.PI) d += Math.PI * 2;
     player.angle += d * Math.min(1, dt * 12);
-    player.phase += dt * maxSpeed * 0.9;
+    player.phase += dt * spd * 0.9;
   }
-
-  const lim = HALF - 4;
-  player.x = Math.max(-lim, Math.min(lim, player.x));
-  player.z = Math.max(-lim, Math.min(lim, player.z));
 
   player.group.position.set(player.x, 0, player.z);
   player.group.rotation.y = player.angle;
-  animateWalk(player.limbs, player.phase, moving ? 0.75 : 0);
+  animateWalk(player.limbs, player.phase, movingNow ? 0.75 : 0);
 
   if (!won) {
     elapsed += dt;
@@ -650,7 +705,9 @@ function updateTraffic(dt) {
     const tz = -HALF + c.tj * BLOCK;
     let dx = tx - c.x, dz = tz - c.z;
     const dist = Math.hypot(dx, dz) || 1;
-    const step = c.speed * dt;
+    // brake for the player if they're close
+    const near = Math.hypot(c.x - player.x, c.z - player.z) < 9;
+    const step = c.speed * (near ? 0.15 : 1) * dt;
     if (dist <= step) {
       c.x = tx; c.z = tz; c.i = c.ti; c.j = c.tj;
       let nb = neighbors(c.i, c.j);
@@ -683,13 +740,19 @@ function pedPos(p) {
 
 function updatePeds(dt) {
   for (const p of peds) {
-    p.t += p.dir * p.speed * dt;
-    p.phase += dt * 6;
+    const pos0 = pedPos(p);
+    const near = Math.hypot(pos0.x - player.x, pos0.z - player.z) < 5;
+    if (!near) { p.t += p.dir * p.speed * dt; p.phase += dt * 6; }
     const pos = pedPos(p);
     p.group.position.set(pos.x, 0, pos.z);
-    const ahead = pedPos({ bi: p.bi, bj: p.bj, t: p.t + 0.02 * p.dir });
-    p.group.rotation.y = Math.atan2(ahead.x - pos.x, ahead.z - pos.z);
-    animateWalk(p.limbs, p.phase, 0.6);
+    let fx, fz;
+    if (near) { fx = player.x - pos.x; fz = player.z - pos.z; }
+    else {
+      const ahead = pedPos({ bi: p.bi, bj: p.bj, t: p.t + 0.02 * p.dir });
+      fx = ahead.x - pos.x; fz = ahead.z - pos.z;
+    }
+    p.group.rotation.y = Math.atan2(fx, fz);
+    animateWalk(p.limbs, p.phase, near ? 0 : 0.6);
   }
 }
 
@@ -812,7 +875,7 @@ function runLoad(done) {
 // ---------- lifecycle ----------
 function reset() {
   collected = 0; won = false; elapsed = 0;
-  player.x = 0; player.z = 0; player.angle = 0; player.phase = 0;
+  player.x = 0; player.z = 0; player.vx = 0; player.vz = 0; player.angle = 0; player.phase = 0;
   if (scoreEl) scoreEl.textContent = "0 / 5";
   if (winEl) winEl.hidden = true;
 }
