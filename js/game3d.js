@@ -47,6 +47,47 @@ let elapsed = 0;
 
 const keys = Object.create(null);
 
+// ---------- vehicle types ----------
+const CAR_TYPES = {
+  sedan: { power: 26, mass: 1.0, brake: 34, grip: 1.0, max: 33, steer: 1.0, roll: 0.5 },
+  taxi: { power: 24, mass: 1.05, brake: 32, grip: 0.95, max: 31, steer: 0.95, roll: 0.55 },
+  van: { power: 18, mass: 1.6, brake: 26, grip: 0.85, max: 26, steer: 0.8, roll: 0.9 },
+  sports: { power: 40, mass: 0.85, brake: 40, grip: 1.15, max: 48, steer: 1.15, roll: 0.35 }
+};
+let inCar = null; // the traffic car the player is driving, or null
+
+// ---------- audio (synthesised, no assets) ----------
+let actx = null, engOsc = null, engGain = null;
+function initAudio() {
+  if (actx) return;
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    actx = new AC();
+    engOsc = actx.createOscillator(); engOsc.type = "sawtooth";
+    engGain = actx.createGain(); engGain.gain.value = 0;
+    engOsc.connect(engGain); engGain.connect(actx.destination);
+    engOsc.start();
+  } catch (e) { actx = null; }
+}
+function audioEngine(rpm, load) {
+  if (!actx || !engOsc) return;
+  const t = actx.currentTime;
+  engOsc.frequency.setTargetAtTime(55 + rpm * 230, t, 0.05);
+  engGain.gain.setTargetAtTime(0.015 + load * 0.05, t, 0.05);
+}
+function audioHush() { if (actx && engGain) engGain.gain.setTargetAtTime(0, actx.currentTime, 0.1); }
+function audioBeep(freq, dur, vol) {
+  if (!actx) return;
+  try {
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = "square"; o.frequency.value = freq; g.gain.value = vol || 0.12;
+    o.connect(g); g.connect(actx.destination); o.start();
+    g.gain.setTargetAtTime(0, actx.currentTime + 0.02, 0.03);
+    o.stop(actx.currentTime + (dur || 0.3));
+  } catch (e) {}
+}
+
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
@@ -518,14 +559,16 @@ function makeCar(kind, color) {
   ws.rotation.x = -0.5; g.add(ws);
 
   const hl = mat(0xfff2c0, { emissive: 0xffe0a0, emissiveIntensity: 1.2 });
+  const headlights = [];
   for (const hx of [-bodyW * 0.3, bodyW * 0.3]) {
     const l = box(0.5, 0.28, 0.1, hl);
-    l.position.set(hx, 0.9, bodyLen / 2 + 0.02); g.add(l);
+    l.position.set(hx, 0.9, bodyLen / 2 + 0.02); g.add(l); headlights.push(l);
   }
   const tl = mat(0xff2020, { emissive: 0xff0000, emissiveIntensity: 1.0 });
+  const taillights = [];
   for (const hx of [-bodyW * 0.3, bodyW * 0.3]) {
     const l = box(0.5, 0.28, 0.1, tl);
-    l.position.set(hx, 0.9, -bodyLen / 2 - 0.02); g.add(l);
+    l.position.set(hx, 0.9, -bodyLen / 2 - 0.02); g.add(l); taillights.push(l);
   }
 
   for (const [wx, wz] of [[-bodyW / 2, bodyLen * 0.3], [bodyW / 2, bodyLen * 0.3], [-bodyW / 2, -bodyLen * 0.3], [bodyW / 2, -bodyLen * 0.3]]) {
@@ -541,6 +584,7 @@ function makeCar(kind, color) {
   }
 
   g.add(contactShadow(6));
+  g.userData = { body: body, paint: paint, headlights: headlights, taillights: taillights };
   return g;
 }
 
@@ -556,7 +600,19 @@ function spawnTraffic() {
     const kind = pick(kinds);
     const g = makeCar(kind, kind === "taxi" ? 0xffc61a : pick(colors));
     scene.add(g);
-    traffic.push({ i, j, pi: -1, pj: -1, ti: t[0], tj: t[1], x: -HALF + i * BLOCK, z: -HALF + j * BLOCK, speed: rnd(9, 17), group: g });
+    const cfg = CAR_TYPES[kind] || CAR_TYPES.sedan;
+    const car = {
+      i: i, j: j, pi: -1, pj: -1, ti: t[0], tj: t[1],
+      x: -HALF + i * BLOCK, z: -HALF + j * BLOCK,
+      speed: rnd(9, 17), group: g, kind: kind, cfg: cfg,
+      vx: 0, vz: 0, heading: 0, steer: 0, dmg: 0, engine: true,
+      firstPerson: false, lightsOn: true,
+      body: g.userData.body, paint: g.userData.paint,
+      headlights: g.userData.headlights, taillights: g.userData.taillights
+    };
+    car.heading = Math.atan2(t[1] * BLOCK - car.z, t[0] * BLOCK - car.x);
+    g.rotation.y = car.heading;
+    traffic.push(car);
   }
 }
 
@@ -613,6 +669,137 @@ function resolveCircleAABB(px, pz, r, b) {
   const d = Math.sqrt(d2);
   const push = (r - d) / d;
   return { x: px + dx * push, z: pz + dz * push, hit: true };
+}
+
+// ---------- vehicles ----------
+function nearestCar() {
+  let best = null, bd = 4.2 * 4.2;
+  for (const c of traffic) {
+    if (c === inCar) continue;
+    const dx = c.x - player.x, dz = c.z - player.z;
+    const d2 = dx * dx + dz * dz;
+    if (d2 < bd) { bd = d2; best = c; }
+  }
+  return best;
+}
+
+function enterCar(c) {
+  inCar = c;
+  c.engine = true;
+  player.group.visible = false;
+  initAudio();
+  if (scoreEl) scoreEl.textContent = c.kind.toUpperCase() + " · " + Math.round(c.dmg * 100) + "% dmg";
+}
+
+function exitCar() {
+  const c = inCar;
+  if (!c) return;
+  const side = c.heading + Math.PI / 2;
+  player.x = c.x + Math.cos(side) * 3;
+  player.z = c.z + Math.sin(side) * 3;
+  player.vx = 0; player.vz = 0;
+  player.group.visible = true;
+  inCar = null;
+  audioHush();
+  if (scoreEl) scoreEl.textContent = collected + " / " + rings.length;
+}
+
+function applyDamage(c, amount) {
+  c.dmg = Math.min(1, c.dmg + amount);
+  if (c.paint && c.paint.color && c.paint.color.multiplyScalar) c.paint.color.multiplyScalar(1 - amount * 0.5);
+  if (c.dmg > 0.5) {
+    for (const l of c.headlights) l.material.emissiveIntensity = 0;
+    for (const l of c.taillights) l.material.emissiveIntensity = 0;
+  }
+}
+
+function updateDriveCamera(dt, c, sp) {
+  const back = 9 + sp * 0.18;
+  const fx = Math.sin(c.heading), fz = Math.cos(c.heading);
+  let want, look;
+  if (c.firstPerson) {
+    want = new THREE.Vector3(c.x + fx * 0.6, 1.7, c.z + fz * 0.6);
+    look = new THREE.Vector3(c.x + fx * 10, 1.6, c.z + fz * 10);
+  } else {
+    want = new THREE.Vector3(c.x - fx * back, 4.6 + sp * 0.02, c.z - fz * back);
+    look = new THREE.Vector3(c.x + fx * 4, 1.4, c.z + fz * 4);
+  }
+  camera.position.lerp(want, reduce ? 1 : Math.min(1, dt * 5));
+  camLook.copy(look);
+  camera.lookAt(camLook);
+}
+
+function updateDriving(dt) {
+  const c = inCar;
+  const cfg = c.cfg;
+  const throttle = (keys.up ? 1 : 0) - (keys.down ? 1 : 0);
+  const hand = keys.handbrake;
+  const fx = Math.sin(c.heading), fz = Math.cos(c.heading);
+  const vF = c.vx * fx + c.vz * fz;
+
+  const power = cfg.power * (1 - c.dmg * 0.6) * (c.engine ? 1 : 0);
+  if (throttle > 0) {
+    if (vF < cfg.max) { c.vx += fx * power * dt; c.vz += fz * power * dt; }
+  } else if (throttle < 0) {
+    if (vF > 0.6) { c.vx -= fx * cfg.brake * dt; c.vz -= fz * cfg.brake * dt; }
+    else if (vF > -cfg.max * 0.4) { c.vx -= fx * power * 0.6 * dt; c.vz -= fz * power * 0.6 * dt; }
+  }
+
+  const drag = Math.pow(0.988, dt * 60);
+  c.vx *= drag; c.vz *= drag;
+
+  const sp = Math.hypot(c.vx, c.vz);
+  const speedFactor = Math.min(1, sp / 8);
+  const steerInput = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
+  const steerRate = cfg.steer * 1.5 * speedFactor / (1 + sp * 0.05);
+  c.heading += steerInput * steerRate * dt * (vF < 0 ? -1 : 1) * (1 - c.dmg * 0.3);
+  c.steer = steerInput;
+
+  if (hand) { const hb = Math.pow(0.9, dt * 60); c.vx *= hb; c.vz *= hb; }
+
+  const sp2 = Math.hypot(c.vx, c.vz);
+  if (sp2 > cfg.max) { c.vx = (c.vx / sp2) * cfg.max; c.vz = (c.vz / sp2) * cfg.max; }
+  if (sp2 < 0.05) { c.vx = 0; c.vz = 0; }
+
+  c.x += c.vx * dt; c.z += c.vz * dt;
+
+  const lim = HALF - 4;
+  if (c.x < -lim) { c.x = -lim; c.vx = 0; }
+  if (c.x > lim) { c.x = lim; c.vx = 0; }
+  if (c.z < -lim) { c.z = -lim; c.vz = 0; }
+  if (c.z > lim) { c.z = lim; c.vz = 0; }
+
+  let hit = false;
+  for (let i = 0; i < solids.length; i++) {
+    const r = resolveCircleAABB(c.x, c.z, 2.2, solids[i]);
+    if (r.hit) { c.x = r.x; c.z = r.z; hit = true; }
+  }
+  if (hit) {
+    const impact = Math.hypot(c.vx, c.vz);
+    applyDamage(c, Math.min(0.4, impact * 0.012));
+    c.vx *= 0.25; c.vz *= 0.25;
+    if (impact > 6) audioBeep(90, 0.18, 0.2);
+    if (scoreEl) scoreEl.textContent = c.kind.toUpperCase() + " · " + Math.round(c.dmg * 100) + "% dmg";
+  }
+
+  c.group.position.set(c.x, 0, c.z);
+  c.group.rotation.y = c.heading;
+  const roll = -steerInput * cfg.roll * speedFactor * 0.4;
+  c.group.rotation.z += (roll - c.group.rotation.z) * Math.min(1, dt * 6);
+
+  const braking = (throttle < 0 && vF > 0.6) || hand;
+  if (c.dmg <= 0.5) for (const l of c.taillights) l.material.emissiveIntensity = braking ? 2.2 : 1.0;
+
+  audioEngine(Math.min(1, sp / cfg.max), throttle > 0 ? 1 : 0.25);
+  updateDriveCamera(dt, c, sp);
+}
+
+function toggleLights() {
+  if (!inCar) return;
+  inCar.lightsOn = !inCar.lightsOn;
+  const on = inCar.lightsOn && inCar.dmg < 0.5;
+  for (const l of inCar.headlights) l.material.emissiveIntensity = on ? 1.2 : 0;
+  audioBeep(inCar.lightsOn ? 660 : 440, 0.08, 0.08);
 }
 
 function updatePlayer(dt) {
@@ -701,6 +888,7 @@ function updatePlayer(dt) {
 
 function updateTraffic(dt) {
   for (const c of traffic) {
+    if (c === inCar) continue;
     const tx = -HALF + c.ti * BLOCK;
     const tz = -HALF + c.tj * BLOCK;
     let dx = tx - c.x, dz = tz - c.z;
@@ -757,7 +945,7 @@ function updatePeds(dt) {
 }
 
 function update(dt) {
-  updatePlayer(dt);
+  if (inCar) updateDriving(dt); else updatePlayer(dt);
   updateTraffic(dt);
   updatePeds(dt);
   for (const r of rings) r.rotation.z += dt * 1.5;
@@ -780,10 +968,18 @@ function frame() {
 const MAP = {
   ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down",
   ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right",
-  ShiftLeft: "run", ShiftRight: "run"
+  ShiftLeft: "run", ShiftRight: "run",
+  Space: "handbrake"
 };
 function onKey(e, down) { const k = MAP[e.code]; if (!k) return; e.preventDefault(); keys[k] = down; }
-const onDown = (e) => onKey(e, true);
+function onDown(e) {
+  onKey(e, true);
+  if (actx && actx.state === "suspended") actx.resume();
+  if (e.code === "KeyE") { if (inCar) exitCar(); else { const c = nearestCar(); if (c) enterCar(c); } }
+  else if (e.code === "KeyL") toggleLights();
+  else if (e.code === "KeyH") audioBeep(420, 0.35, 0.18);
+  else if (e.code === "KeyC" && inCar) inCar.firstPerson = !inCar.firstPerson;
+}
 const onUp = (e) => onKey(e, false);
 function hostSize() {
   const w = (canvasHost && canvasHost.clientWidth) || window.innerWidth;
@@ -875,6 +1071,8 @@ function runLoad(done) {
 // ---------- lifecycle ----------
 function reset() {
   collected = 0; won = false; elapsed = 0;
+  inCar = null;
+  if (player.group) player.group.visible = true;
   player.x = 0; player.z = 0; player.vx = 0; player.vz = 0; player.angle = 0; player.phase = 0;
   if (scoreEl) scoreEl.textContent = "0 / 5";
   if (winEl) winEl.hidden = true;
@@ -910,6 +1108,7 @@ function start() {
   window.addEventListener("resize", onResize);
   window.addEventListener("fullscreenchange", onResize);
   window.addEventListener("orientationchange", onResize);
+  initAudio();
   bindTouch();
   onResize();
 
@@ -927,6 +1126,7 @@ function stop() {
   window.removeEventListener("fullscreenchange", onResize);
   window.removeEventListener("orientationchange", onResize);
   unbindTouch();
+  audioHush();
   if (loadEl) loadEl.hidden = true;
   if (renderer) {
     renderer.dispose();
