@@ -377,6 +377,10 @@ function makeBuilding(cx, cz, type) {
     lower.position.y = lowerH / 2; lower.castShadow = true; lower.receiveShadow = true; g.add(lower);
     const upper = box(foot * 0.68, h - lowerH, foot * 0.68, material);
     upper.position.y = lowerH + (h - lowerH) / 2; upper.castShadow = true; g.add(upper);
+    // vertical neon sign
+    const neon = box(0.3, h * 0.45, 1.4,
+      mat(pick([0xff2d95, 0x00e5ff, 0xffd36e]), { emissive: 0xffffff, emissiveIntensity: 0.9, roughness: 0.4 }));
+    neon.position.set(foot * 0.34 + 0.2, h * 0.5, 0); g.add(neon);
     addRooftop(g, foot * 0.68, foot * 0.68, h, type);
     g.position.set(cx, 0, cz);
     scene.add(g);
@@ -388,10 +392,21 @@ function makeBuilding(cx, cz, type) {
   const t = tex.brick.clone(); t.needsUpdate = true; t.repeat.set(2, Math.max(1, Math.round(h / 8)));
   const b = box(foot, h, foot, mat(0xffffff, { map: t, roughness: 0.9, metalness: 0.05 }));
   b.position.y = h / 2; b.castShadow = true; b.receiveShadow = true; g.add(b);
-  // storefront band
-  const band = box(foot + 0.2, 2.2, foot + 0.2,
-    mat(pick([0xff2d95, 0x00e5ff, 0xffd36e]), { emissive: 0x222222, emissiveIntensity: 0.4, roughness: 0.5 }));
-  band.position.y = 1.2; g.add(band);
+  // glass storefront
+  const band = box(foot + 0.2, 2.4, foot + 0.2,
+    mat(0x0a1420, { emissive: 0x2a3a4a, emissiveIntensity: 0.55, roughness: 0.2, metalness: 0.4 }));
+  band.position.y = 1.3; g.add(band);
+  // balconies
+  const balM = mat(0x777a82, { roughness: 0.8 });
+  const floors = Math.floor(h / 4);
+  for (let f = 1; f <= floors; f++) {
+    const by = f * 4;
+    if (by > h - 1.5) break;
+    const bal = box(foot * 0.5, 0.2, 1.3, balM);
+    bal.position.set(0, by, foot / 2 + 0.6); bal.castShadow = true; g.add(bal);
+    const rail = box(foot * 0.5, 0.5, 0.1, mat(0x555866));
+    rail.position.set(0, by + 0.35, foot / 2 + 1.2); g.add(rail);
+  }
   addRooftop(g, foot, foot, h, type);
   g.position.set(cx, 0, cz);
   scene.add(g);
@@ -471,26 +486,70 @@ function neighbors(i, j) {
   return out;
 }
 
+function makeCar(kind, color) {
+  const g = new THREE.Group();
+  const paint = new THREE.MeshPhysicalMaterial({
+    color: color, metalness: 0.4, roughness: 0.35,
+    clearcoat: 0.8, clearcoatRoughness: 0.2
+  });
+  const glass = mat(0x0a0f18, { roughness: 0.1, metalness: 0.6 });
+  const tire = mat(0x0a0a0f, { roughness: 0.9 });
+  const rim = mat(0x9aa0a8, { metalness: 0.85, roughness: 0.3 });
+
+  let bodyW = 3, bodyH = 1.1, bodyLen = 5.6, cabH = 0.9;
+  if (kind === "van") { bodyW = 3.1; bodyH = 1.7; bodyLen = 6.2; cabH = 1.0; }
+
+  const body = box(bodyW, bodyH, bodyLen, paint);
+  body.position.y = 0.9; body.castShadow = true; g.add(body);
+
+  const hood = box(bodyW * 0.92, 0.35, bodyLen * 0.46, paint);
+  hood.position.set(0, 0.9 + bodyH * 0.55, bodyLen * 0.2); hood.castShadow = true; g.add(hood);
+
+  const cab = box(bodyW * 0.86, cabH, bodyLen * 0.44, glass);
+  cab.position.set(0, 0.9 + bodyH * 0.5 + cabH / 2, -0.3); cab.castShadow = true; g.add(cab);
+
+  const ws = box(bodyW * 0.8, cabH * 0.75, 0.14, glass);
+  ws.position.set(0, 0.9 + bodyH * 0.5 + cabH * 0.45, bodyLen * 0.1);
+  ws.rotation.x = -0.5; g.add(ws);
+
+  const hl = mat(0xfff2c0, { emissive: 0xffe0a0, emissiveIntensity: 1.2 });
+  for (const hx of [-bodyW * 0.3, bodyW * 0.3]) {
+    const l = box(0.5, 0.28, 0.1, hl);
+    l.position.set(hx, 0.9, bodyLen / 2 + 0.02); g.add(l);
+  }
+  const tl = mat(0xff2020, { emissive: 0xff0000, emissiveIntensity: 1.0 });
+  for (const hx of [-bodyW * 0.3, bodyW * 0.3]) {
+    const l = box(0.5, 0.28, 0.1, tl);
+    l.position.set(hx, 0.9, -bodyLen / 2 - 0.02); g.add(l);
+  }
+
+  for (const [wx, wz] of [[-bodyW / 2, bodyLen * 0.3], [bodyW / 2, bodyLen * 0.3], [-bodyW / 2, -bodyLen * 0.3], [bodyW / 2, -bodyLen * 0.3]]) {
+    const w = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.4, 16), tire);
+    w.rotation.z = Math.PI / 2; w.position.set(wx, 0.55, wz); g.add(w);
+    const r = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.42, 12), rim);
+    r.rotation.z = Math.PI / 2; r.position.set(wx, 0.55, wz); g.add(r);
+  }
+
+  if (kind === "taxi") {
+    const sign = box(0.8, 0.3, 0.4, mat(0xffd36e, { emissive: 0xffa030, emissiveIntensity: 0.9 }));
+    sign.position.set(0, 0.9 + bodyH * 0.5 + cabH + 0.2, -0.3); g.add(sign);
+  }
+
+  g.add(contactShadow(6));
+  return g;
+}
+
 function spawnTraffic() {
   traffic = [];
-  const colors = [0xff2d95, 0x00e5ff, 0xffd36e, 0x8affc1, 0xc77dff, 0xff9e6d];
-  const wheelMat = mat(0x0a0a0f, { roughness: 0.9 });
+  const colors = [0xff2d95, 0x00e5ff, 0xffd36e, 0x8affc1, 0xc77dff, 0xff9e6d, 0xe8e8ee, 0x2b2b33];
+  const kinds = ["sedan", "sedan", "taxi", "van"];
   const n = LOW ? 8 : 14;
   for (let k = 0; k < n; k++) {
     const i = Math.floor(rnd(0, GRID + 1));
     const j = Math.floor(rnd(0, GRID + 1));
     const t = pick(neighbors(i, j));
-    const g = new THREE.Group();
-    const body = box(3, 1.1, 5.6, mat(pick(colors), { roughness: 0.35, metalness: 0.35 }));
-    body.position.y = 1.05; body.castShadow = true;
-    const cab = box(2.2, 0.9, 2.4, mat(0x111018, { roughness: 0.15, metalness: 0.6 }));
-    cab.position.set(0, 1.85, -0.3); cab.castShadow = true;
-    g.add(body, cab);
-    for (const [wx, wz] of [[-1.5, 1.7], [1.5, 1.7], [-1.5, -1.7], [1.5, -1.7]]) {
-      const w = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.4, 12), wheelMat);
-      w.rotation.z = Math.PI / 2; w.position.set(wx, 0.55, wz); g.add(w);
-    }
-    const sh = contactShadow(6); g.add(sh);
+    const kind = pick(kinds);
+    const g = makeCar(kind, kind === "taxi" ? 0xffc61a : pick(colors));
     scene.add(g);
     traffic.push({ i, j, pi: -1, pj: -1, ti: t[0], tj: t[1], x: -HALF + i * BLOCK, z: -HALF + j * BLOCK, speed: rnd(9, 17), group: g });
   }
@@ -663,11 +722,16 @@ const MAP = {
 function onKey(e, down) { const k = MAP[e.code]; if (!k) return; e.preventDefault(); keys[k] = down; }
 const onDown = (e) => onKey(e, true);
 const onUp = (e) => onKey(e, false);
+function hostSize() {
+  const w = (canvasHost && canvasHost.clientWidth) || window.innerWidth;
+  const h = (canvasHost && canvasHost.clientHeight) || window.innerHeight;
+  return { w: w, h: h };
+}
 function onResize() {
   if (!renderer) return;
-  const w = window.innerWidth, h = window.innerHeight;
-  renderer.setSize(w, h);
-  camera.aspect = w / h;
+  const s = hostSize();
+  renderer.setSize(s.w, s.h, false);
+  camera.aspect = s.w / s.h;
   camera.updateProjectionMatrix();
 }
 
@@ -764,7 +828,8 @@ function start() {
 
   renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, LOW ? 1.5 : 2));
-  renderer.setSize(window.innerWidth, window.innerHeight);
+  const hs = hostSize();
+  renderer.setSize(hs.w, hs.h, false);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputEncoding = THREE.sRGBEncoding;
@@ -780,7 +845,10 @@ function start() {
   window.addEventListener("keydown", onDown);
   window.addEventListener("keyup", onUp);
   window.addEventListener("resize", onResize);
+  window.addEventListener("fullscreenchange", onResize);
+  window.addEventListener("orientationchange", onResize);
   bindTouch();
+  onResize();
 
   running = true;
   runLoad(() => { clock.getDelta(); raf = requestAnimationFrame(frame); });
@@ -793,6 +861,8 @@ function stop() {
   window.removeEventListener("keydown", onDown);
   window.removeEventListener("keyup", onUp);
   window.removeEventListener("resize", onResize);
+  window.removeEventListener("fullscreenchange", onResize);
+  window.removeEventListener("orientationchange", onResize);
   unbindTouch();
   if (loadEl) loadEl.hidden = true;
   if (renderer) {

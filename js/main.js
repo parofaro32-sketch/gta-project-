@@ -153,7 +153,10 @@
     // user gesture — go fullscreen where the browser allows it
     try {
       var d = document.documentElement;
-      if (d.requestFullscreen && !document.fullscreenElement) d.requestFullscreen();
+      if (!document.fullscreenElement) {
+        var req = d.requestFullscreen || d.webkitRequestFullscreen;
+        if (req) req.call(d);
+      }
     } catch (e) {}
     start();
   });
