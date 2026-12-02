@@ -68,7 +68,7 @@ let rainPts = null;
 let composer = null, bloomPass = null, smaaPass = null;
 let sky = null, pmrem = null;
 
-const keys = Object.create(null);
+let keys = Object.create(null);
 
 const CAR_TYPES = {
   sedan: { power: 26, mass: 1200, brake: 34, grip: 1.0, max: 33, steer: 1.0, roll: 0.5 },
@@ -120,7 +120,7 @@ function canvasTex(w, h, draw) {
   const g = c.getContext("2d");
   draw(g, w, h);
   const t = new THREE.CanvasTexture(c);
-  t.encoding = THREE.sRGBEncoding;
+  t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = LOW ? 2 : 4;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   return t;
@@ -1149,7 +1149,6 @@ function runLoad(done) {
   clearLoad();
   if (loadEl) loadEl.hidden = false;
   const steps = [
-    { label: "MIXING TEXTURES", fn: initTextures },
     { label: "BUILDING CITY", fn: () => { buildSky(); buildGround(); buildBlocks(); buildStreetProps(); initRain(); } },
     { label: "STARTING PHYSICS", fn: buildPhysicsWorld },
     { label: "SPAWNING TRAFFIC", fn: spawnTraffic },
@@ -1200,6 +1199,7 @@ function start() {
   renderer.toneMappingExposure = 1.12;
   if (canvasHost) canvasHost.appendChild(renderer.domElement);
   clock = new THREE.Clock();
+  initTextures();
   buildLights(); buildClouds(); buildPlayer();
   setupRender();
   window.addEventListener("keydown", onDown);
@@ -1232,6 +1232,6 @@ function stop() {
     renderer = null;
   }
   scene = null; camera = null;
-  keys = Object.create(null);
+  for (var k in keys) delete keys[k];
 }
 window.QoinGame3D = { start, stop, reset };

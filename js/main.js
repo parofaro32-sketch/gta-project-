@@ -24,6 +24,9 @@
   var loadEl = document.getElementById("worldLoad");
   var loadBar = document.getElementById("worldLoadBar");
   var loadStage = document.getElementById("worldLoadStage");
+  var loadErr = null;
+  window.addEventListener("error", function (e) { loadErr = (e && e.message) ? e.message : String(e); });
+  window.addEventListener("unhandledrejection", function (e) { loadErr = (e && e.reason) ? (e.reason.message || String(e.reason)) : String(e); });
 
   // game3d.js is a deferred module that runs after this one, so read the
   // handle lazily at call time — not at load time.
@@ -129,9 +132,10 @@
     var api = gameApi();
     if (api) api.start();
     else if (loadStage) {
-      loadStage.textContent = "3D ENGINE OFFLINE";
+      loadStage.textContent = loadErr ? ("3D ERROR: " + loadErr).slice(0, 80) : "3D ENGINE OFFLINE";
       if (loadBar) loadBar.style.width = "100%";
       if (loadEl) loadEl.hidden = false;
+      console.error("QoinGame3D missing", loadErr);
     }
   }
 

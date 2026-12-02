@@ -13,7 +13,8 @@ python3 -m http.server 8080
 # open http://localhost:8080
 ```
 
-Or deploy straight to Vercel — `vercel.json` is included for a zero-build
+Or open `index.html` directly (`file://`) — the 3D bundle is a classic script,
+so no server or CDN is required. `vercel.json` is included for a zero-build
 static deploy.
 
 ## What's here
@@ -21,21 +22,36 @@ static deploy.
 - `index.html` — stage, boot log, title, startup, 3D world screen
 - `css/style.css` — CSS-only sunset, sun, grid, palms, scanlines
 - `js/main.js` — boot sequence, startup, start/replay, keyboard start
-- `js/game3d.js` — 3D city (Three.js): player character, NPC walkers,
-  traffic, collectible rings, loading screen
+- `js/game3d.js` — 3D city source (Three.js r169, ESM)
+- `js/game3d.bundle.js` — built classic-script bundle loaded by the page
+  (three r169 + addons + game code, offline/file:// ready)
+- `js/cannon.min.js`, `js/physics.js` — cannon.js physics + wrapper
+- `js/vendor/` — vendored three.js r169 module and addon sources
 - `engine.html` / `js/engine.js` — Grand-V engine boot harness (step 2)
 - `vercel.json` — static deploy config + basic headers
 
 ## The 3D world
 
-`js/game3d.js` builds a 3D city with Three.js (vendored at `js/three.min.js`,
-loaded as a plain script — no CDN, works offline and over `file://`). The map
-is expanded: downtown towers, a residential fringe, parks with trees and a
-pond, and a central plaza with a fountain you spawn in. A player character you
-move with WASD (hold Shift to run), NPC characters walking the block
-perimeters, cars driving the road grid, and five glowing rings to collect. A
-loading screen fills while the city is built. All geometry is code-built — no
-external art, no game files.
+`js/game3d.bundle.js` builds a 3D city with Three.js r169 (WebGL2). The bundle
+includes three, postprocessing addons, and the game code as a single classic
+deferred script — no import map, no CDN, no module CORS, works offline and
+over `file://`.
+
+The map is a 12×12 block grid with downtown towers, a residential fringe, parks
+with trees and a pond, and a central plaza fountain. A player character moves
+with WASD (Shift to run), NPC pedestrians walk the block perimeters with
+personality/perception/state AI, cars drive the road grid, and five glowing
+rings are collectible. A loading screen fills while the city is built. All
+geometry is code-built — no external art, no game files.
+
+## Rendering
+
+- three.js r169, WebGL2, ACESFilmic tone mapping, sRGB output
+- Physical `Sky` with day/night sun cycle, fog, and window/streetlight glow
+- PMREM room-environment IBL for PBR reflections
+- Postprocessing: RenderPass → UnrealBloom → SMAA → OutputPass
+- PBR materials, clearcoat cars, emissive windows, contact shadows
+- Rain toggle (R) with particles, denser fog, and reduced vehicle grip
 
 ## Fullscreen and mobile
 
@@ -43,6 +59,17 @@ The start button asks for fullscreen (where the browser allows it) and the
 stage fills `100dvh`. On touch devices a virtual stick (left) and a RUN button
 (right) appear; the renderer scales its pixel ratio and shadow map down on
 mobile to hold the frame rate.
+
+## Controls
+
+- WASD / arrows — move (Shift run)
+- E — enter / exit car
+- C — camera mode (in car)
+- L — headlights
+- H — horn
+- Space — handbrake
+- B — physics debug
+- R — rain toggle
 
 ## Notes on the field
 
@@ -53,8 +80,9 @@ port stays on the stone.
 
 ## Performance
 
-No external assets, no framework, CSS transforms only, `prefers-reduced-motion`
-respected, responsive down to short viewports.
+No external assets, no framework, procedural textures, `prefers-reduced-motion`
+respected, responsive down to short viewports. Shadow map and pixel ratio
+scale down on mobile/low-width devices.
 
 ## Engine boot harness (step 2)
 
@@ -64,14 +92,3 @@ is open (WASM + WebGPU); the game data is **not** in this repo and is never
 fetched here. If the data is absent the harness fails closed with a precise
 message. Supply your own `.mirror` at `./data` (about 19.7 GB) to boot the
 port. No copyrighted file ships in this repository.
-## Rendering (latest three.js)
-
-The world now runs on three.js r169 (WebGL2) via an ES-module import map
-(see `index.html`): PBR materials, a physical `Sky`, PMREM room environment
-for reflections, ACES tone mapping, sRGB output, plus postprocessing —
-UnrealBloom, SMAA anti-aliasing and OutputPass. The import map pulls three
-and its addons from unpkg, so the 3D scene needs network access (or vendor
-`three.module.js` + `examples/jsm/` locally and point the map at them for
-offline use). cannon.js and the game scripts remain classic scripts.
-
-Note: three.js r169 and the used addons are vendored under js/vendor/ and the import map points at them, so the 3D scene loads offline with no CDN.
