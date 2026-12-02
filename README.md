@@ -73,3 +73,5 @@ UnrealBloom, SMAA anti-aliasing and OutputPass. The import map pulls three
 and its addons from unpkg, so the 3D scene needs network access (or vendor
 `three.module.js` + `examples/jsm/` locally and point the map at them for
 offline use). cannon.js and the game scripts remain classic scripts.
+
+Note: three.js r169 and the used addons are vendored under js/vendor/ and the import map points at them, so the 3D scene loads offline with no CDN.
