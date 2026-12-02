@@ -9,7 +9,7 @@ const PHYS = window.QoinPhysics;
 
 const BLOCK = 44;
 const ROAD = 13;
-const GRID = 8;
+const GRID = 12;
 const WORLD = GRID * BLOCK;
 const HALF = WORLD / 2;
 
@@ -53,6 +53,11 @@ let elapsed = 0;
 let debugOn = false;
 const dbgMeshes = new Map();
 let physMs = 0;
+let timeOfDay = 8;      // hours, advances in update
+let raining = false;
+let skyMat = null, sunLight = null, hemiLight = null;
+let windowMats = [];
+let rainPts = null;
 
 const keys = Object.create(null);
 
@@ -209,34 +214,87 @@ function contactShadow(size) {
 function makeCharacter(o) {
   const g = new THREE.Group();
   const s = o.scale || 1;
-  const shirt = mat(o.shirt, { roughness: 0.7 });
-  const pants = mat(o.pants, { roughness: 0.8 });
-  const skinM = mat(o.skin, { roughness: 0.6 });
-  const hairM = mat(o.hair, { roughness: 0.9 });
-  const shoeM = mat(0x15151c, { roughness: 0.7 });
+  const shirt = mat(o.shirt, { roughness: 0.75 });
+  const pants = mat(o.pants, { roughness: 0.85 });
+  const skinM = mat(o.skin, { roughness: 0.55, metalness: 0.0 });
+  const hairM = mat(o.hair, { roughness: 0.85 });
+  const shoeM = mat(0x14141b, { roughness: 0.6 });
+  const whiteM = mat(0xf2f2f0, { roughness: 0.3 });
+  const pupilM = mat(0x101014, { roughness: 0.2 });
+  const lipM = mat(0x8a4a4a, { roughness: 0.5 });
 
-  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.34, 1.5, 12), shirt);
+  // torso (tapered: shoulders wider than waist)
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.34, 1.5, 12), shirt);
   torso.position.y = 2.05; torso.castShadow = true; g.add(torso);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 16), skinM);
-  head.position.y = 3.15; head.castShadow = true; g.add(head);
-  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.45, 12, 12), hairM);
-  hair.scale.set(1, 0.7, 1); hair.position.set(0, 3.32, -0.06); g.add(hair);
-  const eyeM = mat(0x101018, { roughness: 0.4 });
-  for (const ex of [-0.16, 0.16]) { const e = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.12, 0.06), eyeM); e.position.set(ex, 3.18, 0.36); g.add(e); }
+  // neck
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.3, 8), skinM);
+  neck.position.y = 2.95; g.add(neck);
+
+  // head group (for look)
+  const head = new THREE.Group();
+  head.position.y = 3.2;
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.42, 20, 20), skinM);
+  skull.scale.set(0.92, 1.05, 0.95); skull.castShadow = true; head.add(skull);
+  // eyes
+  const eyelids = [];
+  for (const ex of [-0.16, 0.16]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 10), whiteM);
+    eye.position.set(ex, 0.06, 0.34); head.add(eye);
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 8), pupilM);
+    pupil.position.set(ex, 0.06, 0.41); head.add(pupil);
+    const lid = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.1, 0.06), skinM);
+    lid.position.set(ex, 0.13, 0.37); head.add(lid); eyelids.push(lid);
+    // brow
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.05, 0.05), hairM);
+    brow.position.set(ex, 0.2, 0.36); head.add(brow);
+  }
+  // nose
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.2, 6), skinM);
+  nose.rotation.x = Math.PI / 2; nose.position.set(0, -0.02, 0.4); head.add(nose);
+  // mouth
+  const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.04, 0.04), lipM);
+  mouth.position.set(0, -0.18, 0.38); head.add(mouth);
+  // ears
+  for (const ex of [-0.4, 0.4]) {
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), skinM);
+    ear.scale.set(0.5, 1, 0.7); ear.position.set(ex, 0, 0); head.add(ear);
+  }
+  // hair variants
+  const hs = o.hairStyle != null ? o.hairStyle : Math.floor(Math.random() * 4);
+  if (hs === 0) {
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.45, 14, 12, 0, Math.PI * 2, 0, Math.PI * 0.6), hairM);
+    cap.position.y = 0.08; head.add(cap);
+  } else if (hs === 1) {
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.44, 12, 10), hairM);
+    cap.scale.set(1, 0.8, 1); cap.position.y = 0.12; head.add(cap);
+  } else if (hs === 2) {
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.18, 0.7), hairM);
+    cap.position.y = 0.34; head.add(cap);
+  } else {
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.46, 12, 10), hairM);
+    cap.scale.set(1, 1.1, 1); cap.position.y = 0.06; head.add(cap);
+  }
+  g.add(head);
 
   function limb(x, y, len, material, rad) {
     const pivot = new THREE.Group(); pivot.position.set(x, y, 0);
     const m = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad * 0.9, len, 8), material);
     m.position.y = -len / 2; m.castShadow = true; pivot.add(m); g.add(pivot); return pivot;
   }
-  const armL = limb(-0.55, 2.6, 1.2, shirt, 0.13);
-  const armR = limb(0.55, 2.6, 1.2, shirt, 0.13);
+  const armL = limb(-0.55, 2.6, 1.15, shirt, 0.12);
+  const armR = limb(0.55, 2.6, 1.15, shirt, 0.12);
+  // hands
+  for (const [hx, hy] of [[-0.55, 1.45], [0.55, 1.45]]) {
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), skinM);
+    hand.position.set(hx, hy, 0); g.add(hand);
+  }
   const legL = limb(-0.22, 1.3, 1.3, pants, 0.16);
   const legR = limb(0.22, 1.3, 1.3, pants, 0.16);
   for (const sx of [-0.22, 0.22]) { const sh = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.16, 0.5), shoeM); sh.position.set(sx, 0.08, 0.08); g.add(sh); }
   g.scale.set(s, s, s);
-  return { group: g, limbs: { armL, armR, legL, legR } };
+  return { group: g, limbs: { armL, armR, legL, legR }, head: head, eyelids: eyelids };
 }
+
 function animateWalk(limbs, phase, amp) {
   const s = Math.sin(phase) * amp;
   limbs.armL.rotation.x = s; limbs.armR.rotation.x = -s; limbs.legL.rotation.x = -s; limbs.legR.rotation.x = s;
@@ -244,14 +302,14 @@ function animateWalk(limbs, phase, amp) {
 
 // ---------- world ----------
 function buildSky() {
-  scene.add(new THREE.Mesh(new THREE.SphereGeometry(620, 32, 16),
-    new THREE.MeshBasicMaterial({ map: tex.sky, side: THREE.BackSide, fog: false })));
+  skyMat = new THREE.MeshBasicMaterial({ map: tex.sky, side: THREE.BackSide, fog: false });
+  scene.add(new THREE.Mesh(new THREE.SphereGeometry(620, 32, 16), skyMat));
   const sun = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex.sun, transparent: true, depthWrite: false, fog: false }));
   sun.scale.set(140, 140, 1); sun.position.set(220, 190, 150); scene.add(sun);
 }
 function buildLights() {
-  scene.add(new THREE.HemisphereLight(0xffd9b0, 0x2a0a4a, 0.6));
-  const sun = new THREE.DirectionalLight(0xfff0d0, 1.4);
+  hemiLight = new THREE.HemisphereLight(0xffd9b0, 0x2a0a4a, 0.6); scene.add(hemiLight);
+  const sun = new THREE.DirectionalLight(0xfff0d0, 1.4); sunLight = sun;
   sun.position.set(120, 200, 90); sun.castShadow = true;
   sun.shadow.mapSize.set(LOW ? 1024 : 2048, LOW ? 1024 : 2048);
   const c = sun.shadow.camera;
@@ -310,6 +368,7 @@ function makeBuilding(cx, cz, type) {
     const fac = pick([tex.glass, tex.concrete]);
     const t = fac.clone(); t.needsUpdate = true; t.repeat.set(2, Math.max(2, Math.round(h / 12)));
     const material = mat(0xffffff, { map: t, roughness: fac === tex.glass ? 0.25 : 0.8, metalness: fac === tex.glass ? 0.55 : 0.1, emissive: 0x0a1420, emissiveIntensity: 0.35 });
+    windowMats.push(material);
     const lowerH = h * 0.62;
     const lower = box(foot, lowerH, foot, material); lower.position.y = lowerH / 2; lower.castShadow = true; lower.receiveShadow = true; g.add(lower);
     const upper = box(foot * 0.68, h - lowerH, foot * 0.68, material); upper.position.y = lowerH + (h - lowerH) / 2; upper.castShadow = true; g.add(upper);
@@ -320,7 +379,9 @@ function makeBuilding(cx, cz, type) {
   }
   const h = rnd(10, 22);
   const t = tex.brick.clone(); t.needsUpdate = true; t.repeat.set(2, Math.max(1, Math.round(h / 8)));
-  const b = box(foot, h, foot, mat(0xffffff, { map: t, roughness: 0.9, metalness: 0.05 }));
+  const bmat = mat(0xffffff, { map: t, roughness: 0.9, metalness: 0.05 });
+  windowMats.push(bmat);
+  const b = box(foot, h, foot, bmat);
   b.position.y = h / 2; b.castShadow = true; b.receiveShadow = true; g.add(b);
   const band = box(foot + 0.2, 2.4, foot + 0.2, mat(0x0a1420, { emissive: 0x2a3a4a, emissiveIntensity: 0.55, roughness: 0.2, metalness: 0.4 }));
   band.position.y = 1.3; g.add(band);
@@ -336,6 +397,7 @@ function makeBuilding(cx, cz, type) {
 }
 function buildBlocks() {
   solids = [];
+  windowMats = [];
   const sidewalkMat = mat(0x9a9aa2, { roughness: 0.95 });
   for (let gx = 0; gx < GRID; gx++) {
     for (let gz = 0; gz < GRID; gz++) {
@@ -375,6 +437,48 @@ function buildPlaza(cx, cz) {
   const water = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, 0.6, 20), mat(0x2a9fd0, { roughness: 0.1, metalness: 0.3, emissive: 0x0a3a4a })); water.position.set(cx, 1.2, cz); scene.add(water);
   solids.push({ minX: cx - s / 2, maxX: cx + s / 2, minZ: cz - s / 2, maxZ: cz + s / 2, maxY: 0.3, mat: "concrete" });
 }
+function buildStreetProps() {
+  const poleMat = mat(0x2a2a33, { metalness: 0.6, roughness: 0.4 });
+  const glowMat = new THREE.MeshStandardMaterial({ color: 0xfff0c0, emissive: 0xffd36e, emissiveIntensity: 1.0, roughness: 0.4 });
+  for (let i = 0; i <= GRID; i += 3) {
+    for (let j = 0; j <= GRID; j += 3) {
+      const x = -HALF + i * BLOCK + ROAD / 2 + 2;
+      const z = -HALF + j * BLOCK + ROAD / 2 + 2;
+      const g = new THREE.Group();
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 5, 6), poleMat);
+      pole.position.y = 2.5; pole.castShadow = true; g.add(pole);
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 8), glowMat);
+      lamp.position.y = 5; g.add(lamp);
+      g.position.set(x, 0, z); scene.add(g);
+    }
+  }
+  const woodM = mat(0x6a4a2a, { roughness: 0.9 });
+  const binM = mat(0x2a4a3a, { metalness: 0.3, roughness: 0.6 });
+  for (let k = 0; k < 12; k++) {
+    const i = Math.floor(rnd(0, GRID)), j = Math.floor(rnd(0, GRID));
+    const x = -HALF + i * BLOCK + ROAD / 2 + 1.5;
+    const z = -HALF + j * BLOCK + ROAD / 2 + 1.5;
+    const bench = new THREE.Mesh(new THREE.BoxGeometry(2, 0.2, 0.6), woodM);
+    bench.position.set(x, 0.5, z); bench.castShadow = true; scene.add(bench);
+    const bin = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.8, 8), binM);
+    bin.position.set(x + 1.2, 0.4, z); scene.add(bin);
+  }
+  windowMats.push(glowMat);
+}
+
+function initRain() {
+  try {
+  const n = LOW ? 400 : 900;
+  const geo = new THREE.BufferGeometry();
+  const pos = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { pos[i * 3] = rnd(-40, 40); pos[i * 3 + 1] = rnd(0, 60); pos[i * 3 + 2] = rnd(-40, 40); }
+  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  rainPts = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0x88aaff, size: 0.15, transparent: true, opacity: 0.6 }));
+  rainPts.visible = false;
+  scene.add(rainPts);
+  } catch (e) {}
+}
+
 function buildRings() {
   rings = [];
   const pts = [[1, 1], [7, 1], [7, 7], [1, 7], [4, 4]];
@@ -832,10 +936,11 @@ function updateDriving(dt) {
   const fx = Math.sin(c.heading), fz = Math.cos(c.heading);
   const vF = b.velocity.x * fx + b.velocity.z * fz;
 
-  const power = cfg.power * (1 - c.dmg * 0.6) * (c.engine ? 1 : 0) * 900;
+  const grip = raining ? 0.55 : 1;
+  const power = cfg.power * (1 - c.dmg * 0.6) * (c.engine ? 1 : 0) * 900 * grip;
   if (throttle > 0) { if (vF < cfg.max) { b.force.x += fx * power; b.force.z += fz * power; } }
   else if (throttle < 0) {
-    if (vF > 0.6) { b.force.x -= fx * cfg.brake * 900; b.force.z -= fz * cfg.brake * 900; }
+    if (vF > 0.6) { b.force.x -= fx * cfg.brake * 900 * grip; b.force.z -= fz * cfg.brake * 900 * grip; }
     else if (vF > -cfg.max * 0.4) { b.force.x -= fx * power * 0.6; b.force.z -= fz * power * 0.6; }
   }
 
@@ -894,7 +999,27 @@ function syncProps() {
   for (const pr of props) { pr.mesh.position.copy(pr.body.position); pr.mesh.quaternion.copy(pr.body.quaternion); }
 }
 
+function updateDayNight(dt) {
+  timeOfDay += dt * (24 / 240);
+  if (timeOfDay >= 24) timeOfDay -= 24;
+  const day = Math.max(0, Math.sin((timeOfDay - 6) / 24 * Math.PI * 2));
+  const ang = (timeOfDay / 24) * Math.PI * 2 - Math.PI / 2;
+  if (sunLight) { sunLight.position.set(Math.cos(ang) * 160, Math.max(25, Math.sin(ang) * 180), Math.sin(ang * 0.5) * 120); sunLight.intensity = 0.25 + day * 1.2; }
+  if (hemiLight) hemiLight.intensity = 0.2 + day * 0.5;
+  if (skyMat && skyMat.color && skyMat.color.setScalar) skyMat.color.setScalar(0.35 + day * 0.65);
+  if (scene && scene.fog && scene.fog.color && scene.fog.color.setRGB) scene.fog.color.setRGB(0.08 + day * 0.16, 0.04 + day * 0.1, 0.14 + day * 0.22);
+  const glow = 1.2 - day * 0.9;
+  for (const m of windowMats) if (m && m.emissiveIntensity !== undefined) m.emissiveIntensity = glow;
+  if (raining && rainPts && rainPts.geometry && rainPts.geometry.attributes) {
+    const p = rainPts.geometry.attributes.position;
+    for (let i = 0; i < p.count; i++) { let y = p.getY(i) - dt * 40; if (y < 0) y = 60; p.setY(i, y); }
+    p.needsUpdate = true;
+    rainPts.position.set(camera.position.x, 0, camera.position.z);
+  }
+}
+
 function update(dt) {
+  updateDayNight(dt);
   if (inCar) updateDriving(dt); else updatePlayer(dt);
   updateTraffic(dt);
   updatePeds(dt);
@@ -940,6 +1065,7 @@ function onDown(e) {
   else if (e.code === "KeyH") audioBeep(420, 0.35, 0.18);
   else if (e.code === "KeyC" && inCar) inCar.firstPerson = !inCar.firstPerson;
   else if (e.code === "KeyB") toggleDebug();
+  else if (e.code === "KeyR" && rainPts) { raining = !raining; rainPts.visible = raining; }
 }
 const onUp = (e) => onKey(e, false);
 function hostSize() {
@@ -992,7 +1118,7 @@ function runLoad(done) {
   if (loadEl) loadEl.hidden = false;
   const steps = [
     { label: "MIXING TEXTURES", fn: initTextures },
-    { label: "BUILDING CITY", fn: () => { buildSky(); buildGround(); buildBlocks(); } },
+    { label: "BUILDING CITY", fn: () => { buildSky(); buildGround(); buildBlocks(); buildStreetProps(); initRain(); } },
     { label: "STARTING PHYSICS", fn: buildPhysicsWorld },
     { label: "SPAWNING TRAFFIC", fn: spawnTraffic },
     { label: "SPAWNING PEDESTRIANS", fn: spawnPeds },
