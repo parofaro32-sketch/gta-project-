@@ -64,3 +64,12 @@ is open (WASM + WebGPU); the game data is **not** in this repo and is never
 fetched here. If the data is absent the harness fails closed with a precise
 message. Supply your own `.mirror` at `./data` (about 19.7 GB) to boot the
 port. No copyrighted file ships in this repository.
+## Rendering (latest three.js)
+
+The world now runs on three.js r169 (WebGL2) via an ES-module import map
+(see `index.html`): PBR materials, a physical `Sky`, PMREM room environment
+for reflections, ACES tone mapping, sRGB output, plus postprocessing —
+UnrealBloom, SMAA anti-aliasing and OutputPass. The import map pulls three
+and its addons from unpkg, so the 3D scene needs network access (or vendor
+`three.module.js` + `examples/jsm/` locally and point the map at them for
+offline use). cannon.js and the game scripts remain classic scripts.

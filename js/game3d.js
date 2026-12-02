@@ -4,7 +4,14 @@
 // characters, clouds, sun, contact shadows, mobile touch controls, vehicles,
 // and a full pedestrian AI (personality, perception, memory, states).
 // Original code-built geometry only — no game files, no external art.
-/* global THREE, CANNON */
+import * as THREE from "three";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { SMAAPass } from "three/addons/postprocessing/SMAAPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import { Sky } from "three/addons/objects/Sky.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 const PHYS = window.QoinPhysics;
 
 const BLOCK = 44;
@@ -58,6 +65,8 @@ let raining = false;
 let skyMat = null, sunLight = null, hemiLight = null;
 let windowMats = [];
 let rainPts = null;
+let composer = null, bloomPass = null, smaaPass = null;
+let sky = null, pmrem = null;
 
 const keys = Object.create(null);
 
@@ -302,10 +311,25 @@ function animateWalk(limbs, phase, amp) {
 
 // ---------- world ----------
 function buildSky() {
-  skyMat = new THREE.MeshBasicMaterial({ map: tex.sky, side: THREE.BackSide, fog: false });
-  scene.add(new THREE.Mesh(new THREE.SphereGeometry(620, 32, 16), skyMat));
+  sky = new Sky();
+  sky.scale.setScalar(10000);
+  scene.add(sky);
+  skyMat = null;
   const sun = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex.sun, transparent: true, depthWrite: false, fog: false }));
   sun.scale.set(140, 140, 1); sun.position.set(220, 190, 150); scene.add(sun);
+}
+
+function setupRender() {
+  const size = hostSize();
+  composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene, camera));
+  bloomPass = new UnrealBloomPass(new THREE.Vector2(size.w, size.h), 0.5, 0.4, 0.85);
+  composer.addPass(bloomPass);
+  smaaPass = new SMAAPass(size.w, size.h);
+  composer.addPass(smaaPass);
+  composer.addPass(new OutputPass());
+  pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 }
 function buildLights() {
   hemiLight = new THREE.HemisphereLight(0xffd9b0, 0x2a0a4a, 0.6); scene.add(hemiLight);
@@ -1006,6 +1030,12 @@ function updateDayNight(dt) {
   const ang = (timeOfDay / 24) * Math.PI * 2 - Math.PI / 2;
   if (sunLight) { sunLight.position.set(Math.cos(ang) * 160, Math.max(25, Math.sin(ang) * 180), Math.sin(ang * 0.5) * 120); sunLight.intensity = 0.25 + day * 1.2; }
   if (hemiLight) hemiLight.intensity = 0.2 + day * 0.5;
+  if (sky) {
+    const u = sky.material.uniforms;
+    u.sunPosition.value.set(Math.cos(ang), Math.max(-0.2, Math.sin(ang)), Math.sin(ang * 0.5)).normalize();
+    u.turbidity.value = raining ? 12 : 8;
+    u.rayleigh.value = 0.5 + day * 2.5;
+  }
   if (skyMat && skyMat.color && skyMat.color.setScalar) skyMat.color.setScalar(0.35 + day * 0.65);
   if (scene && scene.fog && scene.fog.color && scene.fog.color.setRGB) scene.fog.color.setRGB(0.08 + day * 0.16, 0.04 + day * 0.1, 0.14 + day * 0.22);
   const glow = 1.2 - day * 0.9;
@@ -1045,7 +1075,7 @@ function frame() {
   if (!running) return;
   const dt = Math.min(0.05, clock.getDelta());
   update(dt);
-  renderer.render(scene, camera);
+  if (composer) composer.render(); else renderer.render(scene, camera);
   raf = requestAnimationFrame(frame);
 }
 
@@ -1077,6 +1107,8 @@ function onResize() {
   if (!renderer) return;
   const s = hostSize();
   renderer.setSize(s.w, s.h, false);
+  if (composer) composer.setSize(s.w, s.h);
+  if (smaaPass) smaaPass.setSize(s.w, s.h);
   camera.aspect = s.w / s.h;
   camera.updateProjectionMatrix();
 }
@@ -1163,12 +1195,13 @@ function start() {
   renderer.setSize(hs.w, hs.h, false);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.12;
   if (canvasHost) canvasHost.appendChild(renderer.domElement);
   clock = new THREE.Clock();
   buildLights(); buildClouds(); buildPlayer();
+  setupRender();
   window.addEventListener("keydown", onDown);
   window.addEventListener("keyup", onUp);
   window.addEventListener("resize", onResize);
